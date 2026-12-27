@@ -71,22 +71,16 @@ setup() {
   run yq -r '.concurrency.group' "$WORKFLOW"
   [[ "$output" == *'github.workflow'* ]] || false
   run yq -r '.jobs[].steps[0].uses' "$WORKFLOW"
-  [[ "$output" =~ ^step-security/harden-runner@[0-9a-f]{40}$ ]] || false
+  [[ "$output" =~ ^step-security/harden-runner@ ]] || false
   run yq -r '.jobs[].steps[0].with."egress-policy"' "$WORKFLOW"
   [ "$output" = "audit" ]
 }
 
-@test "all uses: entries are SHA-pinned external actions (no local composite)" {
-  local line target count=0
-  while IFS= read -r line; do
-    target="$(sed -E 's/^[[:space:]]*uses:[[:space:]]*//; s/[[:space:]]*#.*$//' <<<"$line")"
-    count=$((count + 1))
-    [[ "$target" =~ ^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+(/[^@]+)?@[a-f0-9]{40}$ ]] || {
-      echo "unpinned: $line" >&2
-      return 1
-    }
-  done < <(grep -E '^[[:space:]]*uses:' "$WORKFLOW")
-  [ "$count" -eq 2 ]
+@test "policy workflow uses only the external Harden Runner and Checkout actions" {
+  run yq -r '.jobs[].steps[] | select(has("uses")) | .uses | split("@") | .[0]' "$WORKFLOW"
+  [ "$status" -eq 0 ]
+  [ "$output" = $'step-security/harden-runner
+actions/checkout' ]
 }
 
 @test "checkout does not persist credentials and the job runs the policy script without mise or repo config" {

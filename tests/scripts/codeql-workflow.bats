@@ -84,23 +84,6 @@ assert "shellcheck" in categories
   [ "$status" -eq 0 ]
 }
 
-@test "codeql.yml pins all external action uses to 40-character commit SHAs" {
-  local invalid_pins=0
-  while IFS= read -r line; do
-    local target
-    target="$(echo "$line" | sed -E 's/^[0-9]+:[[:space:]]*uses:[[:space:]]*//' | sed -E 's/[[:space:]]*#.*$//')"
-    if [[ "$target" =~ ^(\./|\$/) ]]; then
-      continue
-    fi
-    if [[ ! "$target" =~ ^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+(/[^@]+)?@[a-f0-9]{40}$ ]]; then
-      echo "Unpinned action in codeql.yml: $target" >&2
-      invalid_pins=$((invalid_pins + 1))
-    fi
-  done < <(grep -nE '^[[:space:]]*uses:[[:space:]]*[^[:space:]]+' "$WORKFLOW")
-
-  [ "$invalid_pins" -eq 0 ]
-}
-
 @test "codeql.yml binds analyze-codeql and analyze-iac-and-scripts jobs to code_quality environment" {
   run yq eval '.jobs.analyze-codeql.environment' "$WORKFLOW"
   [ "$status" -eq 0 ]

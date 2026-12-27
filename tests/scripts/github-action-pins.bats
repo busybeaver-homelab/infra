@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests for pinned GitHub Actions commit SHAs across workflows and actions
+# Tests for GitHub Actions workflow lockfile coverage and SHA pins
 
 load 'helpers/test_helper'
 
@@ -7,26 +7,55 @@ setup() {
   REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 }
 
-@test "all external GitHub Actions uses directives are pinned to 40-character commit SHAs" {
-  local invalid_pins=0
-  while IFS= read -r line; do
-    # Extract uses: target (remove filename/line prefix, 'uses:', whitespace, and comments)
-    local target
-    target="$(echo "$line" | sed -E 's/^.*:[0-9]+:[[:space:]]*uses:[[:space:]]*//' | sed -E 's/[[:space:]]*#.*$//')"
+@test "every workflow locks all direct and composite action dependencies to commit SHAs" {
+  python3 - "$REPO_ROOT" <<'PYTHON'
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
 
-    # Skip local composite actions starting with ./ or $/
-    if [[ "$target" =~ ^(\./|\$/) ]]; then
-      continue
-    fi
+root = Path(sys.argv[1])
 
-    # Check that target matches owner/repo(/path)?@40-char-sha
-    if [[ ! "$target" =~ ^[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+(/[^@]+)?@[a-f0-9]{40}$ ]]; then
-      echo "Invalid or unpinned action reference: $line (parsed target: '$target')" >&2
-      invalid_pins=$((invalid_pins + 1))
-    fi
-  done < <(grep -rnE '^[[:space:]]*uses:[[:space:]]*[^[:space:]]+' "$REPO_ROOT/.github/workflows/" "$REPO_ROOT/.github/actions/")
 
-  [ "$invalid_pins" -eq 0 ]
+def read_yaml(path):
+    return json.loads(subprocess.check_output(["yq", "-o=json", ".", path], text=True))
+
+
+def action_refs(steps):
+    for step in steps:
+        if "uses" not in step:
+            continue
+        target = step["uses"]
+        if target.startswith("$/"):
+            directory = root / target[2:]
+            action_file = next(path for path in (directory / "action.yml", directory / "action.yaml") if path.is_file())
+            yield from action_refs(read_yaml(action_file)["runs"].get("steps", []))
+        else:
+            assert re.fullmatch(r"[\w.-]+/[\w.-]+(?:/[^@]+)?@[^@]+", target), target
+            name, ref = target.split("@", 1)
+            yield "/".join(name.lower().split("/")[:2]), ref
+
+
+folder = root / ".github/workflows"
+workflows = {path.relative_to(root).as_posix() for path in folder.iterdir() if path.suffix in {".yaml", ".yml"}}
+lock = read_yaml(folder / "actions.lock")
+assert set(lock["workflows"]) == workflows, "Lockfile must cover every workflow"
+
+for workflow in sorted(workflows):
+    expected = set()
+    for job in read_yaml(root / workflow)["jobs"].values():
+        if "uses" in job and not job["uses"].startswith(("./", "$/")):
+            assert re.fullmatch(r"[\w.-]+/[\w.-]+/\.github/workflows/[^@]+@[a-f0-9]{40}", job["uses"]), job["uses"]
+        for name, ref in action_refs(job.get("steps", [])):
+            key = f"{name}@{ref}"
+            expected.add(key)
+            commit = lock["dependencies"][key]["commit"]
+            assert re.fullmatch(r"sha1-[a-f0-9]{40}", commit), key
+            if re.fullmatch(r"[a-f0-9]{40}", ref):
+                assert commit == f"sha1-{ref}", key
+    assert set(lock["workflows"][workflow]) == expected, workflow
+PYTHON
 }
 
 @test "actions/cache is pinned to valid 40-character commit SHAs" {
