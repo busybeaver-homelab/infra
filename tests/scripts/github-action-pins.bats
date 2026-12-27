@@ -7,6 +7,12 @@ setup() {
   REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 }
 
+@test "zizmor disables only the inline action pinning audit" {
+  run yq -r '.rules | to_entries | .[] | select(.value.disable == true) | .key' "$REPO_ROOT/.github/zizmor.yml"
+  [ "$status" -eq 0 ]
+  [ "$output" = "unpinned-uses" ]
+}
+
 @test "every workflow locks all direct and composite action dependencies to commit SHAs" {
   python3 - "$REPO_ROOT" <<'PYTHON'
 import json
