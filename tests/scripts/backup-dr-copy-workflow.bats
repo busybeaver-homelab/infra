@@ -55,10 +55,9 @@ setup() {
 }
 
 @test "backup-dr-copy.yml uses Harden Runner with egress-policy: audit and setup-environment composite action" {
-  run grep -E "step-security/harden-runner@[0-9a-f]{40}" "${WORKFLOW_FILE}"
-  [ "${status}" -eq 0 ]
-
-  run grep -F "egress-policy: audit" "${WORKFLOW_FILE}"
+  run yq -e '.jobs.dr-copy.steps | any_c(
+    ((.uses // "") | test("^step-security/harden-runner@")) and .with."egress-policy" == "audit"
+  )' "${WORKFLOW_FILE}"
   [ "${status}" -eq 0 ]
 
   run grep -F "uses: $/.github/actions/setup-environment" "${WORKFLOW_FILE}"

@@ -103,13 +103,14 @@ is_owned() {
   [ "$status" -eq 0 ]
 }
 
-# Renovate-updated files that stay owned because their jobs run with the ops secrets
+# Owner-reviewed workflows, their setup action, and their shared dependency lockfile
 # (owner decision 2026-10-21, design 4.7).
 OPS_BOUND_OWNED_PATHS=(
   /.github/workflows/backup-dr-copy.yml
   /.github/workflows/backup-prune.yml
   /.github/actions/setup-environment/
   /.github/workflows/workflow-policy.yml
+  /.github/workflows/actions.lock
 )
 
 @test "CODEOWNERS does not own paths that Renovate updates, except the ops-bound files" {

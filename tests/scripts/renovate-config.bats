@@ -858,6 +858,12 @@ const stableIdx = rules.findIndex(r => r.groupSlug === "github-actions-deps");
 const zeroIdx = rules.findIndex(r => r.groupSlug === "github-actions-deps-0x");
 const automergeIdx = rules.findIndex(r => r.automerge === true && r.platformAutomerge === true);
 if (idx < 0) { console.error("missing github-actions-owned rule"); process.exit(1); }
+if (!rules.some((r, i) => i > automergeIdx && r.matchManagers?.length === 1 &&
+  r.matchManagers[0] === "github-actions" && r.automerge === false &&
+  Object.keys(r).filter(key => key.startsWith("match")).join() === "matchManagers")) {
+  console.error("all GitHub Actions updates must wait for review because they can change the owned lockfile");
+  process.exit(1);
+}
 if (!(idx > stableIdx && idx > zeroIdx && stableIdx >= 0 && zeroIdx >= 0)) {
   console.error(`owned rule must follow the generic github-actions rules: idx=${idx} stable=${stableIdx} zero=${zeroIdx}`);
   process.exit(1);

@@ -35,10 +35,13 @@ setup() {
 
 @test "all secret-bearing and network-active workflow jobs include Harden Runner with egress-policy: audit (REV2-P3-9)" {
   for wf in "$CI_YML" "$CODEQL_YML" "$PRUNE_YML" "$DR_COPY_YML" "$DRIFT_YML"; do
-    run grep -E "step-security/harden-runner@[0-9a-f]{40}" "$wf"
-    [ "$status" -eq 0 ]
-    run grep -F "egress-policy: audit" "$wf"
-    [ "$status" -eq 0 ]
+    run yq -e '[.jobs[].steps | any_c(
+      ((.uses // "") | test("^step-security/harden-runner@")) and .with."egress-policy" == "audit"
+    )] | all' "$wf"
+    [ "$status" -eq 0 ] || {
+      echo "A job in ${wf##*/} is missing Harden Runner in audit mode" >&2
+      return 1
+    }
   done
 }
 

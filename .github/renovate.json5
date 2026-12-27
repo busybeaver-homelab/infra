@@ -229,6 +229,7 @@
         ".github/workflows/backup-prune.yml",
         ".github/actions/setup-environment/**",
         ".github/workflows/workflow-policy.yml",
+        ".github/workflows/actions.lock",
       ],
       semanticCommitType: "chore",
       semanticCommitScope: "deps/actions",
@@ -394,6 +395,13 @@
         "scripts/block-*",
         "scripts/guard-*",
       ],
+      automerge: false,
+    },
+
+    // Renovate can update the owner-reviewed lockfile from any workflow's action update.
+    {
+      description: "Require owner review for GitHub Actions lockfile updates",
+      matchManagers: ["github-actions"],
       automerge: false,
     },
 

@@ -1,0 +1,6 @@
+---
+rules:
+  unpinned-uses:
+    # GitHub's Require lockfile policy enforces the commit pins in actions.lock.
+    # zizmor 1.31.1 predates lockfile support and only checks inline refs.
+    disable: true

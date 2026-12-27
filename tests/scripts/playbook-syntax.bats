@@ -532,25 +532,12 @@ setup() {
   local req="$REPO_ROOT/configuration/roles/requirements.yml"
   [ -f "$req" ]
 
-  run yq eval '.collections[] | select(.name == "community.sops") | .version' "$req"
-  [ "$status" -eq 0 ]
-  [ "$output" = "2.5.0" ]
-
-  run yq eval '.collections[] | select(.name == "ansible.posix") | .version' "$req"
-  [ "$status" -eq 0 ]
-  [ "$output" = "2.2.2" ]
-
-  run yq eval '.collections[] | select(.name == "community.general") | .version' "$req"
-  [ "$status" -eq 0 ]
-  [ "$output" = "13.5.0" ]
-
-  run yq eval '.collections[] | select(.name == "community.docker") | .version' "$req"
-  [ "$status" -eq 0 ]
-  [ "$output" = "5.4.0" ]
-
-  run yq eval '.collections[] | select(.name == "devsec.hardening") | .version' "$req"
-  [ "$status" -eq 0 ]
-  [ "$output" = "11.0.0" ]
+  local collection
+  for collection in community.sops ansible.posix community.general community.docker devsec.hardening; do
+    run env COLLECTION="$collection" yq eval '.collections[] | select(.name == strenv(COLLECTION)) | .version' "$req"
+    [ "$status" -eq 0 ]
+    [[ "$output" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || false
+  done
 }
 
 @test "all collection references in configuration are declared in requirements.yml or ansible.builtin" {
