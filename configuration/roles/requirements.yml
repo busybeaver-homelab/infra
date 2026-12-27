@@ -13,12 +13,12 @@ roles:
 
 collections:
   - name: community.sops
-    version: "2.5.0"
+    version: "2.5.2"
   - name: ansible.posix
     version: "2.2.2"
   - name: community.general
-    version: "13.5.1"
+    version: "13.5.2"
   - name: community.docker
-    version: "5.4.0"
+    version: "5.4.2"
   - name: devsec.hardening
     version: "11.0.0"
