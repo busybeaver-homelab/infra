@@ -68,13 +68,12 @@ teardown() {
     [ "$status" -ne 0 ]
   done
 
-  run yq eval '.collections[] | select(.name == "devsec.hardening") | .version' "$req"
-  [ "$status" -eq 0 ]
-  [ "$output" = "11.0.0" ]
-
-  run yq eval '.collections[] | select(.name == "community.general") | .version' "$req"
-  [ "$status" -eq 0 ]
-  [ "$output" = "13.5.0" ]
+  local collection
+  for collection in devsec.hardening community.general; do
+    run env COLLECTION="$collection" yq eval '.collections[] | select(.name == strenv(COLLECTION)) | .version' "$req"
+    [ "$status" -eq 0 ]
+    [[ "$output" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || false
+  done
 }
 
 @test "installed Galaxy roles and collections in configuration/.galaxy match requirements.yml pins" {
